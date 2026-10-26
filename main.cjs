@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, screen, safeStorage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { YouTubeExtractor } = require('./youtube.cjs');
+const { SyncServer, listAddresses } = require('./sync-server.cjs');
 
 const appId = 'local.musicplayer.desktop';
 if (process.platform === 'win32') app.setAppUserModelId(appId);
@@ -21,6 +22,9 @@ let tray;
 let settingsWindow;
 let youtubeWindow;
 let youtubeExtractor;
+let syncServer;
+let syncError = '';
+let syncQueue = Promise.resolve();
 const iconPath = path.join(__dirname, 'assets', 'music-player.ico');
 let data = { tracks: [], playlists: [], favorites: [], settings: {} };
 let saveChain = Promise.resolve();
@@ -183,7 +187,7 @@ function ensureTray() {
 const hasLock = app.requestSingleInstanceLock();
 if (!hasLock) app.quit();
 app.on('second-instance', showPlayer);
-app.on('before-quit', () => { quitting = true; youtubeExtractor?.cancel(); });
+app.on('before-quit', () => { quitting = true; youtubeExtractor?.cancel(); syncServer?.stop().catch(() => {}); });
 ipcMain.on('playback-shortcut', (event, action) => {
   if (![win, settingsWindow, youtubeWindow].some(window => window && !window.isDestroyed() && window.webContents === event.sender)) return;
   if (!['play', 'previous', 'next', 'seek-backward', 'seek-forward', 'volume-up', 'volume-down', 'mute', 'shuffle', 'repeat'].includes(action)) return;
@@ -191,6 +195,20 @@ ipcMain.on('playback-shortcut', (event, action) => {
 });
 
 if (hasLock) app.whenReady().then(async () => {
+  syncServer = new SyncServer({
+    getLibrary: () => data,
+    getArtwork: value => {
+      if (typeof value !== 'string' || !value.startsWith('data:image/')) return null;
+      const image = nativeImage.createFromDataURL(value);
+      return image.isEmpty() ? null : `data:image/jpeg;base64,${image.resize({ width: 128, height: 128, quality: 'good' }).toJPEG(65).toString('base64')}`;
+    },
+    directory: path.join(app.getPath('userData'), 'android-sync'),
+    protect: value => {
+      if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows 보안 저장소를 사용할 수 없습니다.');
+      return safeStorage.encryptString(value).toString('base64');
+    },
+    unprotect: value => safeStorage.decryptString(Buffer.from(value, 'base64'))
+  });
   youtubeExtractor = new YouTubeExtractor(app.isPackaged ? path.join(process.resourcesPath, 'youtube') : path.join(__dirname, 'tools', 'youtube'), path.join(app.getPath('userData'), 'youtube-cache'));
   await youtubeExtractor.clearOldCache();
   try {
@@ -219,6 +237,48 @@ if (hasLock) app.whenReady().then(async () => {
   ipcMain.handle('load-library', () => data);
   ipcMain.handle('get-preferences', () => data.preferences || {});
   ipcMain.handle('open-settings', openSettings);
+  const syncState = () => ({ ...syncServer.state(), error: syncError });
+  const syncSender = event => {
+    if (!settingsWindow || event.sender !== settingsWindow.webContents) throw new Error('허용되지 않은 요청입니다.');
+  };
+  ipcMain.handle('sync-state', event => { syncSender(event); return syncState(); });
+  ipcMain.handle('sync-addresses', async event => { syncSender(event); return listAddresses(); });
+  ipcMain.handle('sync-action', (event, action, value) => {
+    syncSender(event);
+    const pending = syncQueue.catch(() => {}).then(async () => {
+      try {
+        if (action === 'start') {
+          const addresses = await listAddresses();
+          if (!addresses.some(item => item.address === value)) throw new Error('사설 네트워크의 유효한 주소를 선택해주세요.');
+          await syncServer.start(value, 40443);
+          data.androidSync = { enabled: true, host: value };
+          await persist();
+        } else if (action === 'stop') {
+          await syncServer.stop();
+          data.androidSync = { enabled: false };
+          await persist();
+        } else if (action === 'invite') {
+          const payload = syncServer.createInvite();
+          const qrCode = require('qrcode');
+          const qrOptions = { margin: 4, errorCorrectionLevel: 'L' };
+          const modules = qrCode.create(payload, qrOptions).modules.size + 8;
+          const qr = await qrCode.toDataURL(payload, { ...qrOptions, width: modules * (modules > 113 ? 3 : 4) });
+          return { ...syncState(), payload, qr };
+        } else if (action === 'approve' || action === 'deny') {
+          await syncServer.approve(value, action === 'approve');
+        } else if (action === 'revoke') {
+          await syncServer.revoke(value);
+        } else throw new Error('지원하지 않는 작업입니다.');
+        syncError = '';
+      } catch (error) {
+        syncError = error.code === 'EADDRINUSE' ? '40443 포트를 다른 프로그램이 사용 중입니다.' :
+          error.code ? '서버 작업에 실패했습니다. 주소와 연결 상태를 확인해주세요.' : error.message;
+      }
+      return syncState();
+    });
+    syncQueue = pending;
+    return pending;
+  });
   ipcMain.handle('save-preferences', async (_event, preferences) => {
     data.preferences = {
       closeToTray: Boolean(preferences.closeToTray),
@@ -338,6 +398,14 @@ if (hasLock) app.whenReady().then(async () => {
   await win.loadFile(path.join(__dirname, 'src/index.html'));
   if (data.preferences?.closeToTray) ensureTray();
   win.show();
+  if (data.androidSync?.enabled) {
+    syncQueue = (async () => {
+      try {
+        if (!(await listAddresses()).some(item => item.address === data.androidSync.host)) throw new Error('저장된 사설 네트워크 주소를 사용할 수 없습니다. 설정에서 다시 켜주세요.');
+        await syncServer.start(data.androidSync.host, 40443);
+      } catch { syncError = '안드로이드 연동 서버를 시작하지 못했습니다. 설정에서 주소와 네트워크를 확인해주세요.'; }
+    })();
+  }
 });
 
 app.on('window-all-closed', () => app.quit());

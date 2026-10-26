@@ -15,6 +15,7 @@
     <nav class="settings-tabs" role="tablist" aria-label="설정 분류">
       <button id="general-tab" role="tab" aria-selected="true" aria-controls="general-panel" class="active">기본 설정</button>
       <button id="theme-tab" role="tab" aria-selected="false" aria-controls="theme-panel">테마</button>
+      <button id="sync-tab" role="tab" aria-selected="false" aria-controls="sync-panel">안드로이드 연동</button>
       <div class="settings-brand"><img src="../assets/music-player-256.png" alt=""><span>Music Player</span></div>
     </nav>
     <div class="settings-content">
@@ -41,6 +42,18 @@
         <div class="setting-row"><label for="appearance-font">글꼴</label><select id="appearance-font"><option value="Segoe UI">Segoe UI</option><option value="Malgun Gothic">맑은 고딕</option><option value="Arial">Arial</option><option value="Verdana">Verdana</option><option value="Consolas">Consolas</option><option value="Georgia">Georgia</option></select></div>
         <div class="settings-note theme-note">라이트·다크 모드의 색상은 각각 저장됩니다.<br>테마를 선택하면 색상이 해당 테마의 기본값으로 바뀝니다.</div>
       </section>
+      <section id="sync-panel" role="tabpanel" aria-labelledby="sync-tab" hidden>
+        <h1>안드로이드 연동</h1>
+        <p class="settings-description">같은 네트워크의 폰을 연결합니다. 현재는 연결과 테스트 파일 다운로드를 지원합니다.</p>
+        <div class="setting-row"><label for="sync-address">PC 네트워크 주소</label><select id="sync-address" aria-label="PC 네트워크 주소"></select></div>
+        <p id="sync-status" class="settings-note" role="status">확인 중…</p>
+        <div class="sync-actions"><button id="sync-start" class="primary" disabled>서버 켜기</button><button id="sync-stop" class="secondary" disabled>서버 끄기</button><button id="sync-invite" class="secondary" disabled>연결 QR 만들기</button></div>
+        <div id="sync-invite-box" hidden><div class="sync-actions"><button id="sync-show-qr" class="secondary">QR 크게 보기</button><button id="sync-copy" class="secondary">수동 연결 정보 복사</button></div><p id="sync-copy-status" class="settings-note" role="status">PC 주소만 입력하면 연결되지 않습니다. 전체 연결 정보를 복사해 폰에 붙여넣으세요.</p><label for="sync-payload">수동 연결 정보</label><textarea id="sync-payload" rows="3" readonly aria-label="수동 연결 정보"></textarea></div>
+        <dialog id="sync-qr-dialog" aria-labelledby="sync-qr-title"><h2 id="sync-qr-title">폰에서 연결 QR을 스캔하세요</h2><img id="sync-qr" alt="폰 연결용 일회용 QR"><p>QR 전체가 카메라 화면 안에 들어오도록 맞춰주세요.<br>2분 동안 유효하며, 요청이 도착하면 이 창이 닫힙니다.</p><button id="sync-qr-close" class="primary">닫기 · 수동 연결 정보 보기</button></dialog>
+        <div id="sync-pending" hidden><p id="sync-pending-name"></p><div class="sync-actions"><button id="sync-approve" class="primary">연결 승인</button><button id="sync-deny" class="secondary">거절</button></div></div>
+        <h2>등록된 기기</h2><div id="sync-devices"></div>
+        <p class="settings-note">플레이어가 실행 중일 때만 서버가 동작합니다. Windows 방화벽 허용이 필요하면 사설 네트워크만 허용하세요. 인터넷 공유기의 포트는 열지 않습니다.</p>
+      </section>
     </div>
   </div>
   <footer class="settings-footer"><span id="settings-status" role="status">변경 내용이 자동으로 저장됩니다.</span><button id="done-settings" class="primary">완료</button></footer>
@@ -48,5 +61,6 @@
   <script src="icons.js"></script>
   <script src="shortcuts.js"></script>
   <script src="settings.js"></script>
+  <script src="sync-settings.js"></script>
 </body>
 </html>

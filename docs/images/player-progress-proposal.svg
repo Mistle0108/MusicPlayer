@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660">
+  <rect width="1080" height="660" fill="#f7f8fc"/>
+  <g font-family="Segoe UI, Malgun Gothic, sans-serif" fill="#252438">
+    <text x="64" y="68" font-size="27" font-weight="700">재생 진행 바</text>
+    <text x="64" y="103" font-size="16" fill="#79758c">얇은 진행선과 원형 손잡이 · 보라색으로 재생 구간 표시</text>
+    <rect x="48" y="143" width="478" height="424" rx="26" fill="white"/>
+    <rect x="554" y="143" width="478" height="424" rx="26" fill="white"/>
+    <text x="80" y="190" font-size="16" font-weight="600" fill="#6754da">평소 재생 중</text>
+    <text x="586" y="190" font-size="16" font-weight="600" fill="#6754da">손가락으로 탐색할 때</text>
+    <text x="80" y="252" font-size="25" font-weight="700">지금 듣고 있는 음악</text>
+    <text x="80" y="284" font-size="16" fill="#8a8698">아티스트 · 앨범</text>
+    <text x="586" y="252" font-size="25" font-weight="700">지금 듣고 있는 음악</text>
+    <text x="586" y="284" font-size="16" fill="#8a8698">아티스트 · 앨범</text>
+    <rect x="80" y="354" width="414" height="4" rx="2" fill="#e8e6ef"/>
+    <rect x="80" y="354" width="165" height="4" rx="2" fill="#6754da"/>
+    <circle cx="245" cy="356" r="6" fill="#6754da"/>
+    <text x="80" y="393" font-size="15" fill="#79758c">1:24</text>
+    <text x="494" y="393" font-size="15" text-anchor="end" fill="#79758c">3:30</text>
+    <rect x="586" y="354" width="414" height="4" rx="2" fill="#e8e6ef"/>
+    <rect x="586" y="354" width="272" height="4" rx="2" fill="#6754da"/>
+    <circle cx="858" cy="356" r="25" fill="#6754da" opacity=".1"/>
+    <circle cx="858" cy="356" r="10" fill="#6754da"/>
+    <rect x="824" y="304" width="68" height="32" rx="10" fill="#6754da"/>
+    <text x="858" y="326" text-anchor="middle" font-size="15" font-weight="600" fill="white">2:18</text>
+    <text x="586" y="393" font-size="15" fill="#6754da">2:18</text>
+    <text x="1000" y="393" font-size="15" text-anchor="end" fill="#79758c">3:30</text>
+    <text x="80" y="503" font-size="15" fill="#79758c">작은 원으로 현재 위치를 표시</text>
+    <text x="586" y="503" font-size="15" fill="#79758c">누르면 손잡이 확대 + 이동할 시간 표시</text>
+    <text x="64" y="615" font-size="15" fill="#8a8698">선은 얇게, 터치 영역은 넓게 유지합니다.  ·  화면 시안</text>
+  </g>
+</svg>

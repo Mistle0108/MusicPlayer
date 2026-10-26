@@ -13,7 +13,7 @@ $('#close-settings').onclick = closeSettings;
 $('#done-settings').onclick = closeSettings;
 document.addEventListener('keydown', event => { if (event.key === 'Escape') closeSettings(); });
 function selectTab(name) {
-  for (const id of ['general', 'theme']) {
+  for (const id of ['general', 'theme', 'sync']) {
     $(`#${id}-tab`).classList.toggle('active', name === id);
     $(`#${id}-tab`).setAttribute('aria-selected', String(name === id));
     $(`#${id}-panel`).hidden = name !== id;
@@ -21,6 +21,7 @@ function selectTab(name) {
 }
 $('#general-tab').onclick = () => selectTab('general');
 $('#theme-tab').onclick = () => selectTab('theme');
+$('#sync-tab').onclick = () => selectTab('sync');
 
 function persist() {
   $('#settings-status').textContent = '저장 중…';

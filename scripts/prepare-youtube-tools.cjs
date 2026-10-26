@@ -1,7 +1,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const extractZip = require('extract-zip');
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+
+const execFileAsync = promisify(execFile);
 
 const root = path.join(__dirname, '..', 'tools', 'youtube');
 async function download(url, file, digest) {
@@ -19,11 +22,26 @@ async function release(repo) {
 async function prepare() {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('YouTube bundle requires Windows x64');
   const marker = path.join(root, 'versions.json');
+  let prepared = false;
   try {
     await Promise.all(['yt-dlp.exe', 'ffmpeg.exe', 'ffprobe.exe', 'node.exe', 'versions.json'].map(name => fs.access(path.join(root, name))));
+    prepared = true;
+  } catch { /* Prepare the tools for the first build. */ }
+  if (prepared) {
+    const versions = JSON.parse(await fs.readFile(marker, 'utf8'));
+    const bundledVersion = versions.node.slice(1).split('.').map(Number);
+    const currentVersion = process.versions.node.split('.').map(Number);
+    const firstDifference = currentVersion.findIndex((value, index) => value !== bundledVersion[index]);
+    if (firstDifference !== -1 && currentVersion[firstDifference] > bundledVersion[firstDifference]) {
+      await download(`https://raw.githubusercontent.com/nodejs/node/${process.version}/LICENSE`, path.join(root, 'node-LICENSE.txt'));
+      await fs.copyFile(process.execPath, path.join(root, 'node.exe'));
+      versions.node = process.version;
+      await fs.writeFile(marker, JSON.stringify(versions, null, 2), 'utf8');
+      console.log('Bundled Node.js updated:', process.version);
+    }
     console.log('YouTube tools already prepared.');
     return;
-  } catch { /* Prepare the tools for the first build. */ }
+  }
   await fs.mkdir(root, { recursive: true });
   const [yt, ff] = await Promise.all([release('yt-dlp/yt-dlp'), release('yt-dlp/FFmpeg-Builds')]);
   const ytAsset = yt.assets.find(asset => asset.name === 'yt-dlp.exe');
@@ -37,8 +55,9 @@ async function prepare() {
     download(`https://raw.githubusercontent.com/nodejs/node/${process.version}/LICENSE`, path.join(root, 'node-LICENSE.txt')),
     fs.copyFile(process.execPath, path.join(root, 'node.exe'))
   ]);
-  await extractZip(zip, { dir: path.join(root, 'ffmpeg-build') });
   const expanded = path.join(root, 'ffmpeg-build');
+  await fs.mkdir(expanded, { recursive: true });
+  await execFileAsync('tar.exe', ['-xf', zip, '-C', expanded], { windowsHide: true });
   const [folder] = await fs.readdir(expanded);
   const distribution = path.join(expanded, folder);
   for (const file of await fs.readdir(path.join(distribution, 'bin'))) {

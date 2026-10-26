@@ -1,0 +1,24 @@
+# Android/Gradle local state and generated files
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+**/build/
+.cxx/
+.externalNativeBuild/
+captures/
+
+# Local signing configuration and private keys
+keystore.properties
+signing.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+
+# Locally exported packages and personal test data
+*.apk
+*.aab
+private/
