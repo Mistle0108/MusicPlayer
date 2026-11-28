@@ -1,11 +1,15 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, screen, safeStorage } = require('electron');
+const { execFile } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { promisify } = require('node:util');
 const { YouTubeExtractor } = require('./youtube.cjs');
 const { SyncServer, listAddresses } = require('./sync-server.cjs');
 
 const appId = 'local.musicplayer.desktop';
+const syncPort = 40443;
 if (process.platform === 'win32') app.setAppUserModelId(appId);
 
 // Tests use an isolated profile and never touch the user's library.
@@ -29,6 +33,52 @@ const iconPath = path.join(__dirname, 'assets', 'music-player.ico');
 let data = { tracks: [], playlists: [], favorites: [], settings: {} };
 let saveChain = Promise.resolve();
 const storeFile = () => path.join(app.getPath('userData'), 'library.json');
+
+async function updateSyncFirewall(allow) {
+  if (process.platform !== 'win32') return '방화벽 설정은 Windows에서 사용할 수 있습니다.';
+  if (process.env.PORTABLE_EXECUTABLE_FILE) return '방화벽 규칙을 변경하려면 폴더형 Music Player를 실행해주세요.';
+
+  const powershell = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const encode = text => Buffer.from(text, 'utf16le').toString('base64');
+  const ruleName = `MusicPlayer-AndroidSync-${createHash('sha256').update(process.execPath.toLowerCase()).digest('hex')}`;
+  const updateRule = allow ? `
+    $program = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${encode(process.execPath)}'))
+    $settings = @{
+      Program = $program; Direction = 'Inbound'; Action = 'Allow'; Enabled = 'True'
+      Profile = 'Private'; Protocol = 'TCP'; LocalPort = ${syncPort}; RemoteAddress = 'LocalSubnet'
+    }
+    if ($rule) {
+      $rule | Set-NetFirewallRule @settings
+    } else {
+      New-NetFirewallRule -Name $name -DisplayName 'Music Player Android sync (app)' -PolicyStore PersistentStore @settings | Out-Null
+    }
+  ` : 'if ($rule) { $rule | Remove-NetFirewallRule }';
+  const elevated = encode(`
+    $ErrorActionPreference = 'Stop'
+    Import-Module (Join-Path $PSHOME 'Modules/NetSecurity/NetSecurity.psd1')
+    $name = '${ruleName}'
+    $rule = Get-NetFirewallRule -PolicyStore PersistentStore | Where-Object Name -EQ $name
+    ${updateRule}
+  `);
+  const command = encode(`
+    $ErrorActionPreference = 'Stop'
+    try {
+      $result = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile -NonInteractive -EncodedCommand ${elevated}'
+      exit $result.ExitCode
+    } catch {
+      for ($cause = $_.Exception; $cause; $cause = $cause.InnerException) {
+        if ($cause -is [ComponentModel.Win32Exception] -and $cause.NativeErrorCode -eq 1223) { exit 1223 }
+      }
+      exit 1
+    }
+  `);
+  try {
+    await promisify(execFile)(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', command], { windowsHide: true });
+    return allow ? '현재 앱의 사설 네트워크 방화벽 허용 규칙을 적용했습니다.' : '현재 앱이 추가한 방화벽 허용 규칙을 해제했습니다.';
+  } catch (error) {
+    return error.code === 1223 ? '관리자 승인이 취소되었습니다.' : '방화벽 규칙을 변경하지 못했습니다. Windows 관리자 권한을 확인해주세요.';
+  }
+}
 
 function filterPlaybackSettings(settings, ids) {
   const entries = (settings.queue || []).map((id, index) => ({ id, index })).filter(entry => ids.has(entry.id));
@@ -243,6 +293,14 @@ if (hasLock) app.whenReady().then(async () => {
   };
   ipcMain.handle('sync-state', event => { syncSender(event); return syncState(); });
   ipcMain.handle('sync-addresses', async event => { syncSender(event); return listAddresses(); });
+  let firewallRequest;
+  ipcMain.handle('sync-update-firewall', (event, allow) => {
+    syncSender(event);
+    if (typeof allow !== 'boolean') throw new Error('허용되지 않은 요청입니다.');
+    if (firewallRequest) return '방화벽 규칙을 변경하는 중입니다.';
+    firewallRequest = updateSyncFirewall(allow).finally(() => { firewallRequest = null; });
+    return firewallRequest;
+  });
   ipcMain.handle('sync-action', (event, action, value) => {
     syncSender(event);
     const pending = syncQueue.catch(() => {}).then(async () => {
@@ -250,7 +308,7 @@ if (hasLock) app.whenReady().then(async () => {
         if (action === 'start') {
           const addresses = await listAddresses();
           if (!addresses.some(item => item.address === value)) throw new Error('사설 네트워크의 유효한 주소를 선택해주세요.');
-          await syncServer.start(value, 40443);
+          await syncServer.start(value, syncPort);
           data.androidSync = { enabled: true, host: value };
           await persist();
         } else if (action === 'stop') {
@@ -402,7 +460,7 @@ if (hasLock) app.whenReady().then(async () => {
     syncQueue = (async () => {
       try {
         if (!(await listAddresses()).some(item => item.address === data.androidSync.host)) throw new Error('저장된 사설 네트워크 주소를 사용할 수 없습니다. 설정에서 다시 켜주세요.');
-        await syncServer.start(data.androidSync.host, 40443);
+        await syncServer.start(data.androidSync.host, syncPort);
       } catch { syncError = '안드로이드 연동 서버를 시작하지 못했습니다. 설정에서 주소와 네트워크를 확인해주세요.'; }
     })();
   }

@@ -20,6 +20,7 @@ body{background:var(--bg)}.app-icon{object-fit:contain;background:none}.nav-item
 .music-dragging{opacity:.45}.playlist-entry.drop-tracks{background:var(--selected);outline:2px dashed var(--blue);outline-offset:-2px}.playlist-entry.drop-tracks .playlist-name{color:var(--blue)}.track-row[draggable=true],.album-card[draggable=true]{cursor:grab}.track-row[draggable=true]:active,.album-card[draggable=true]:active{cursor:grabbing}
 
 .playlist-play:disabled{pointer-events:none}
+#play-all{margin-top:12px}
 
 .queue-panel.drop-tracks{outline:2px dashed var(--blue);outline-offset:-4px;background:var(--selected)}
 .queue-panel{position:relative}

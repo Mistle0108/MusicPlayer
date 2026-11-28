@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('player', {
   openSettings: () => ipcRenderer.invoke('open-settings'),
   syncState: () => ipcRenderer.invoke('sync-state'),
   syncAddresses: () => ipcRenderer.invoke('sync-addresses'),
+  syncUpdateFirewall: allow => ipcRenderer.invoke('sync-update-firewall', allow),
   syncAction: (action, value) => ipcRenderer.invoke('sync-action', action, value),
   openYouTube: () => ipcRenderer.invoke('open-youtube'),
   youtubeState: () => ipcRenderer.invoke('youtube-state'),

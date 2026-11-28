@@ -197,6 +197,8 @@ function renderLibrary() {
   $('#view-title').textContent = group?.value || playlist?.name || ({ all: '모든 음악', albums: '앨범', artists: '아티스트', favorites: '즐겨찾기' }[view] || '모든 음악');
   $('#view-title').title = $('#view-title').textContent;
   $('#view-subtitle').textContent = `${list.length}곡${!tracks.length ? ' · 나만의 음악을 모아보세요' : ` · ${time(list.reduce((sum, track) => sum + track.duration, 0))}`}`;
+  $('#play-all').hidden = view !== 'all' || Boolean(group);
+  $('#play-all').disabled = !list.length;
   $('#playlist-actions').hidden = !playlist;
   $('#add-files-label').textContent = playlist ? '플리에 추가' : '파일 추가';
   $('#empty-add').lastChild.textContent = playlist ? '플리에 음악 추가' : '음악 추가하기';
@@ -610,6 +612,10 @@ $('#cancel-folder').onclick = () => $('#folder-dialog').close('cancel');
 $('#empty-add').onclick = () => importMusic();
 $('#search').oninput = renderLibrary;
 $('#sort').onchange = () => { sort = $('#sort').value; renderLibrary(); save(); };
+$('#play-all').onclick = () => {
+  const list = visibleTracks();
+  if (list.length) playFromList(list[0].id, list);
+};
 $('#favorite').onclick = () => toggleFavorite();
 $('#play').onclick = togglePlay;
 $('#next').onclick = () => nextTrack();

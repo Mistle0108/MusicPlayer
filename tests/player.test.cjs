@@ -73,6 +73,36 @@ async function dragPlaylist(page, source, target, after = false) {
   await page.waitForFunction(order => [...document.querySelectorAll('#playlist-navigation .playlist-entry')].map(entry => entry.dataset.playlist).join() === order.join(), expected);
 }
 
+test('All Music plays the visible songs in their displayed order', { timeout: 60000 }, async () => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'music-player-play-all-'));
+  const files = ['mix-c', 'other-b', 'mix-a'].map(name => path.join(temp, `${name}.wav`));
+  await Promise.all(files.map(file => fs.writeFile(file, wave())));
+  const { instance, page } = await launch(path.join(temp, 'profile'));
+  try {
+    const playAll = page.getByRole('button', { name: '전체 재생', exact: true });
+    const search = page.locator('#search');
+    const queueTitles = () => page.evaluate(() => queue.map(id => trackById(id).title));
+    assert.equal(await playAll.isDisabled(), true);
+
+    await chooseFiles(instance, files);
+    await page.locator('#add-files').click();
+    await page.waitForFunction(() => document.querySelectorAll('.track-row').length === 3);
+    await page.locator('#sort').selectOption('title');
+    await playAll.click();
+    await page.waitForFunction(() => !audio.paused);
+    assert.deepEqual(await queueTitles(), ['mix-a', 'mix-c', 'other-b']);
+    assert.equal(await page.locator('#player-title').textContent(), 'mix-a');
+
+    await search.fill('mix');
+    await playAll.click();
+    assert.deepEqual(await queueTitles(), ['mix-a', 'mix-c']);
+    await search.fill('no match');
+    assert.equal(await playAll.isDisabled(), true);
+    await page.locator('#favorites-view').click();
+    assert.equal(await playAll.isVisible(), false);
+  } finally { await instance.close(); await fs.rm(temp, { recursive: true, force: true }); }
+});
+
 test('playback shortcuts preserve text editing and control playback outside inputs in both modes', { timeout: 60000 }, async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'music-player-shortcuts-'));
   const files = [path.join(temp, 'first.wav'), path.join(temp, 'second.wav')];

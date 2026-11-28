@@ -52,6 +52,22 @@
   }
   $('#sync-start').onclick = () => action('start', $('#sync-address').value);
   $('#sync-stop').onclick = () => action('stop');
+  const allowFirewall = $('#sync-allow-firewall');
+  const removeFirewall = $('#sync-remove-firewall');
+  const firewallStatus = $('#sync-firewall-status');
+  async function updateFirewall(allow) {
+    allowFirewall.disabled = removeFirewall.disabled = true;
+    firewallStatus.textContent = 'Windows 관리자 승인 및 방화벽 설정을 기다리는 중…';
+    try {
+      firewallStatus.textContent = await window.player.syncUpdateFirewall(allow);
+    } catch {
+      firewallStatus.textContent = '방화벽 설정을 요청하지 못했습니다.';
+    } finally {
+      allowFirewall.disabled = removeFirewall.disabled = false;
+    }
+  }
+  allowFirewall.onclick = () => updateFirewall(true);
+  removeFirewall.onclick = () => updateFirewall(false);
   $('#sync-invite').onclick = () => action('invite');
   $('#sync-show-qr').onclick = () => $('#sync-qr-dialog').showModal();
   $('#sync-qr-close').onclick = () => $('#sync-qr-dialog').close();
